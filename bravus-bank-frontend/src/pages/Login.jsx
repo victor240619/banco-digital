@@ -53,7 +53,9 @@ export default function Login() {
         return;
       }
 
-      if (status === 400 || status === 401 || status === 403) {
+      if (err?.message === 'API_UNAVAILABLE' || status >= 500 || (status === 403 && !payload?.code)) {
+        setError('O serviço de acesso da Vantyx está indisponível. Aguarde e tente de novo com a mesma senha.');
+      } else if (status === 400 || status === 401 || status === 403) {
         setError(message || 'CPF, e-mail/usuario ou senha incorretos.');
       } else if (err?.code === 'ECONNABORTED') {
         setError('O serviço de acesso ainda não respondeu. Aguarde um instante e tente novamente; não é necessário alterar sua senha.');

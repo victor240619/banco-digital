@@ -41,6 +41,16 @@ try {
   assert.equal(calls, 1, 'login must not be retried automatically');
   assert.equal(api.defaults.timeout, 20000, 'banking operations keep their existing timeout');
 
+  for (const data of ['<html>Site unavailable</html>', null, {}, { token: ' ' }, { token: 'fixture', roles: 'ROLE_ADMIN' }]) {
+    api.defaults.adapter = async (config) => ({ data, status: 200, config, headers: {} });
+    await assert.rejects(authService.login('fixture', 'synthetic'), /API_UNAVAILABLE/);
+    assert.equal(authService.isAuthenticated(), false);
+  }
+  api.defaults.adapter = async (config) => {
+    throw Object.assign(new Error('Forbidden'), { config, response: {
+      status: 403, headers: { 'content-type': 'text/html' }, data: '<html>Site unavailable</html>' } });
+  };
+  await assert.rejects(authService.login('fixture', 'synthetic'), /API_UNAVAILABLE/);
   for (const code of ['ECONNABORTED', 'ERR_NETWORK']) {
     calls = 0;
     const failure = Object.assign(new Error('synthetic connection failure'), { code });

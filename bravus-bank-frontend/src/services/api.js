@@ -62,6 +62,10 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     if (window.setGlobalLoading) window.setGlobalLoading(false);
+    if (/text\/html/i.test(response.headers?.['content-type']) ||
+        (typeof response.data === 'string' && /^\s*</.test(response.data))) {
+      throw new Error('API_UNAVAILABLE');
+    }
     return response;
   },
   (error) => {
@@ -70,6 +74,11 @@ api.interceptors.response.use(
     const status = error?.response?.status;
     const url = (error?.config?.url || '');
     const isPublic = PUBLIC_PATHS.some((p) => url.includes(p));
+    const body = error?.response?.data;
+    if (/text\/html/i.test(error?.response?.headers?.['content-type']) ||
+        (typeof body === 'string' && /^\s*(<|Site unavailable)/i.test(body))) {
+      return Promise.reject(new Error('API_UNAVAILABLE'));
+    }
 
     // Somente 401 encerra a sessao. Um 403 pertence ao modulo/acao negada
     // e nao pode expulsar o usuario das demais funcoes autorizadas.
@@ -95,7 +104,10 @@ export const authService = {
       password,
       clientChannel: getAppClientChannel(),
     }, { timeout: 180000 });
-    if (data.token && !authSession.set(data, { expectedVersion: attemptVersion })) {
+    if (typeof data?.token !== 'string' || !data.token.trim() || !Array.isArray(data.roles)) {
+      throw new Error('API_UNAVAILABLE');
+    }
+    if (!authSession.set(data, { expectedVersion: attemptVersion })) {
       await revokeServerSession(data.token, { reason: 'APP_BACKGROUND', keepalive: true });
       throw new Error('A tentativa de login foi encerrada porque o aplicativo saiu do primeiro plano. Entre novamente.');
     }

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { makeCharge, verifyCharge, settleCharge } from "../bravus-bank-frontend/src/lib/nearby.js";
 
 class FakeStatement {
   constructor(database, sql, bindings = []) {
@@ -541,8 +542,10 @@ const legacyAccountResolution = await call(worker, "GET", "/user/transfer/resolv
 assert.equal(legacyAccountResolution.response.status, 200, "legacy account aliases must continue resolving after migration");
 assert.equal(legacyAccountResolution.data.accountNumber.length, 6);
 const customerToken = registrationLogin.data.token;
-const transferKey = "d1-idempotency-transfer-0001";
+const nearbyRequest = makeCharge(register.data.accountNumber, "10,00");
+const transferKey = "nearby-" + nearbyRequest.id;
 const transferBody = { amount: 1000, destinationAccount: "52998224725", description: "Teste atomico D1" };
+transferBody.description = "Cobrança Vantyx";
 const transfer = await call(worker, "POST", "/user/transfer", {
   token: joaoToken,
   headers: { "idempotency-key": transferKey },
@@ -556,6 +559,15 @@ const replay = await call(worker, "POST", "/user/transfer", {
 });
 assert.equal(replay.response.status, 200, JSON.stringify(replay.data));
 assert.equal(replay.data.order.idempotencyKey, transferKey);
+const nearbyService = {
+  resolveTransferDestination: account => call(worker, "GET", "/user/transfer/resolve?destination=" + account, {token: joaoToken}),
+  transfer: (amount, destinationAccount, description, key) => call(worker, "POST", "/user/transfer", {
+    token: joaoToken, headers: { "idempotency-key": key }, body: { amount, destinationAccount, description }
+  })
+};
+const payerNumber = legacyAccountResolution.data.accountNumber;
+const verifiedCharge = await verifyCharge(nearbyRequest.value, payerNumber, nearbyService);
+assert.equal(await settleCharge(verifiedCharge, payerNumber, nearbyService), transfer.data.receiptOrderId);
 
 const joaoAfter = await call(worker, "GET", "/user/balance", { token: joaoToken });
 assert.equal(joaoAfter.data, joaoBefore.data - 1000, "duplicate request must debit only once");

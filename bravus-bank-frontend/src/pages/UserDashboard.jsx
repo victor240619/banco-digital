@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import NearbyPayment from '../components/NearbyPayment';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowDownToLine, ArrowUpFromLine, ArrowRightLeft, Wallet, Eye, EyeOff,
@@ -1259,6 +1260,11 @@ export default function UserDashboard() {
         </div>
       )}
 
+      {isDashboardHome && tab === 'overview' && profile.accountNumber && (
+        <NearbyPayment key={profile.accountNumber} account={String(profile.accountNumber)}
+          enabled={profile.outboundOperationsEnabled !== false}
+          reload={() => loadData({ force: true })} />
+      )}
       {/* Content */}
       <div className="mt-6 min-w-0">
         {tab === 'overview' && (
