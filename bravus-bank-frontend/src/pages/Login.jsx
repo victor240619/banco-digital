@@ -110,7 +110,7 @@ export default function Login() {
             <span className="gradient-text"> Vantyx Bank.</span>
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-300">
-            Acesse saldo, transferências, extrato e operações bancárias em um ambiente digital com proteção por JWT e auditoria de sessões.
+            Consulte seu saldo e extrato. As transferências internas dependem da aprovação do cadastro e de saldo disponível.
           </p>
         </section>
 
@@ -125,8 +125,12 @@ export default function Login() {
             <p className="mt-1.5 text-sm text-ink-300">
               {passwordChange
                 ? 'A senha inicial nao libera o painel. Defina uma senha forte para concluir o primeiro acesso.'
-                : 'Use sua senha de acesso cadastrada. A senha numérica precisa ter sido configurada na conta.'}
+                : 'Use os dados do novo cadastro. As contas anteriores não foram importadas.'}
             </p>
+            {!passwordChange && <p className="mt-3 text-sm text-ink-200">
+              <Link className="font-semibold text-gold-300 underline" to="/register">Fazer novo cadastro</Link>
+              {' '}· A conta começa com saldo zero. O cadastro não recupera saldos anteriores.
+            </p>}
           </div>
 
           {error && (
@@ -212,9 +216,6 @@ export default function Login() {
             <div>
               <div className="mb-2 flex items-center justify-between gap-3">
                 <label className="form-label mb-0" htmlFor="password">Senha</label>
-                <Link to="/redefinir-senha" className="text-xs font-medium text-gold-300 hover:text-gold-200">
-                  Esqueci minha senha
-                </Link>
               </div>
               <PasswordInput
                 id="password"

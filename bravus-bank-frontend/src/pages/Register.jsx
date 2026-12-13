@@ -8,11 +8,32 @@ import { authService } from '../services/api';
 import { clearRegistrationDraft, loadRegistrationDraft, saveRegistrationDraft } from '../lib/registrationDraft';
 import { REGISTRATION_STEP, hasRegistrationDocuments, registrationStep } from '../lib/registrationFlow';
 import DocumentImagePicker from '../components/DocumentImagePicker';
+import PasswordInput from '../components/PasswordInput';
 import ViewportAlert from '../components/ViewportAlert';
 
 const LiveFaceCapture = React.lazy(() => import('../components/LiveFaceCapture'));
 
 const onlyDigits = (value) => value.replace(/\D/g, '');
+
+async function fitEvidence(dataUrl) {
+  if (!dataUrl || dataUrl.length <= 1600000) return dataUrl;
+  const image = new Image();
+  image.src = dataUrl;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  for (const edge of [1800, 1500, 1200]) {
+    const scale = Math.min(1, edge / Math.max(image.width, image.height));
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const resized = canvas.toDataURL('image/jpeg', 0.86);
+    if (resized.startsWith('data:image/jpeg;') && resized.length <= 1600000) return resized;
+  }
+  throw new Error('A foto ficou muito grande. Tire uma nova foto com o documento bem iluminado.');
+}
 
 const readImageAsDataUrl = (file) => new Promise((resolve, reject) => {
   if (!file) return resolve('');
@@ -39,10 +60,11 @@ const formatPhone = (value) => {
 };
 
 function Field({ label, name, value, onChange, type = 'text', required, placeholder, minLength, maxLength, autoComplete, onBlur, inputMode, pattern }) {
+  const Input = type === 'password' ? PasswordInput : 'input';
   return (
     <div>
       <label className="form-label" htmlFor={name}>{label}{required && ' *'}</label>
-      <input
+      <Input
         id={name}
         type={type}
         name={name}
@@ -230,9 +252,9 @@ export default function Register() {
         phone: onlyDigits(String(formData.phone || '')),
         password: String(formData.password || ''),
         numericPassword: onlyDigits(String(formData.numericPassword || '')),
-        documentFrontImage: documents.documentFrontImage,
-        documentBackImage: documents.documentBackImage,
-        faceImage: documents.faceImage,
+        documentFrontImage: await fitEvidence(documents.documentFrontImage),
+        documentBackImage: await fitEvidence(documents.documentBackImage),
+        faceImage: await fitEvidence(documents.faceImage),
         biometricChallenge: 'FACE_CAMERA_CAPTURE_V1',
         idempotencyKey: requestKeyRef.current,
       });
